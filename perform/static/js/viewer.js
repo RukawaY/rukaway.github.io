@@ -1,7 +1,7 @@
 // Interactive viewer: PERFORM's physics rollouts played in a loop with WebGL2, no libraries. Each clip is
 // static/viewer/<clip>.bin(.gz): the hand's collision hulls, the object mesh and their per-frame poses. The hand is drawn
 // as brushed metal, the object as matte peach, on a checkerboard floor with a soft shadow. Drag to orbit, scroll to zoom,
-// W / A / S / D / Q / E to move the camera, click to pause or resume.
+// W / A / S / D / Q / E to move the camera, click to pause or resume. Until the first click a cover dims the view.
 (function () {
   "use strict";
 
@@ -159,7 +159,9 @@
     this.scene = null;
     this.visible = false;
     this.keys = {};
-    this.cam = { target: [0, 0, 0], yaw: 0, pitch: 0.35, dist: 0.6 };
+    this.cam = { target: [0, 0, 0], yaw: 0, pitch: 0.35, dist: 0.6, roll: 0 };
+    this.fov = 0.7;
+    this.pitchLo = 0.03; this.pitchHi = 1.45;
     this.offset = [0, 0, 0];          // W A S D / Q E: a shift of the orbit centre away from the hand + object
     this.playing = true;              // a click on the view pauses / resumes
     this.playhead = 0;                // seconds into the loop
@@ -174,7 +176,10 @@
     if (this.video) this.video.addEventListener("error", function () { self.dropVideo(); });
     this.loop = function (now) { self.raf = 0; self.draw(now); if (self.visible && !document.hidden) self.raf = requestAnimationFrame(self.loop); };
   }
-  Viewer.prototype.fail = function (msg) { this.status.textContent = msg; this.shell.classList.add("is-loading"); };
+  Viewer.prototype.fail = function (msg) {
+    this.status.textContent = msg;
+    this.shell.classList.add("is-loading", "is-engaged");
+  };
   Viewer.prototype.start = function () { if (!this.raf && this.visible && !document.hidden) this.raf = requestAnimationFrame(this.loop); };
 
   Viewer.prototype.upload = function (data) {
@@ -228,9 +233,23 @@
     if (this.playing && this.scene && this.visible && !document.hidden) {
       if (v.paused) {
         var p = v.play();
-        if (p && p.catch) p.catch(function (e) { if (e && e.name === "NotAllowedError") self.dropVideo(); });
+        if (p && p.catch) p.catch(function (e) { if (e && e.name === "NotAllowedError") { self.rgbRefused = true; self.dropVideo(); } });
       }
     } else if (!v.paused) v.pause();
+  };
+
+  // a refused video gets another try from a click: inside a user gesture it may play
+  Viewer.prototype.retryVideo = function () {
+    var v = this.video, self = this;
+    if (!v || !this.rgbRefused || !v.getAttribute("src")) return;
+    this.rgbRefused = false;
+    this.rgbOk = true; this.rgbLocked = false; this.rgbBox.hidden = false;
+    var p = v.play();
+    if (p && p.then) {
+      p.then(function () { self.syncVideo(); }, function (e) {
+        if (e && e.name === "NotAllowedError") { self.rgbRefused = true; self.dropVideo(); }
+      });
+    }
   };
 
   Viewer.prototype.load = function (url, label, rgb) {
@@ -252,19 +271,46 @@
     }).catch(function () { if (token === self.token) self.fail("Unable to load " + label + "."); });
   };
 
-  // initial view: from the side of the video camera, 20 degrees above, the content filling about two thirds of the
-  // height; the orbit centre follows the hand and the object (smoothed) every frame
+  // initial view: the video camera at frame 0 (its position, optical axis, field of view and tilt in the image), so the
+  // 3D starts as the corner video shows it; the orbit centre then follows the hand and the object (smoothed) every frame,
+  // and the tilt levels out as the view is dragged. A clip without camera data starts from the side of the camera,
+  // 20 degrees above.
   Viewer.prototype.frameCam = function (S) {
-    var H = S.H, d = H.camDir, c = this.cam, r = S.localRadius;
+    var H = S.H, c = this.cam, r = S.localRadius;
     this.offset = [0, 0, 0];
-    c.yaw = Math.atan2(d[1], d[0]);
-    c.pitch = 0.35;
-    c.dist = r / Math.tan(0.5 * 0.7) * 1.25;
+    this.fov = H.fovY || 0.7;
     this.minDist = r * 0.3; this.maxDist = r * 25;
+    this.pitchLo = 0.03; this.pitchHi = 1.45;
+    c.roll = 0;
+    var p = H.camPos, f = H.camFwd, u = H.camUp, c0 = [S.centres[0], S.centres[1], S.centres[2]];
+    var depth = p && f && u ? (c0[0] - p[0]) * f[0] + (c0[1] - p[1]) * f[1] + (c0[2] - p[2]) * f[2] : 0;
+    if (depth > 0) {
+      // the orbit centre on the optical axis at the content's depth, so the eye sits at the camera
+      this.offset = [p[0] + f[0] * depth - c0[0], p[1] + f[1] * depth - c0[1], p[2] + f[2] * depth - c0[2]];
+      c.dist = depth;
+      c.yaw = Math.atan2(-f[1], -f[0]);
+      c.pitch = Math.asin(Math.max(-1, Math.min(1, -f[2])));
+      // tilt: the angle from the orbit view's up (world z seen by the camera) to the camera's image up
+      var rl = Math.hypot(f[0], f[1]);
+      if (rl > 1e-6) {
+        var rx = f[1] / rl, ry = -f[0] / rl;                       // the orbit view's right = f x z
+        var ux = ry * f[2], uy = -rx * f[2], uz = rx * f[1] - ry * f[0];   // its up = right x f
+        c.roll = Math.atan2(u[0] * rx + u[1] * ry, u[0] * ux + u[1] * uy + u[2] * uz);
+      }
+      this.pitchLo = Math.min(this.pitchLo, c.pitch);
+      this.pitchHi = Math.min(1.55, Math.max(this.pitchHi, c.pitch));
+      this.minDist = Math.min(this.minDist, depth * 0.5); this.maxDist = Math.max(this.maxDist, depth * 2);
+    } else {
+      var d = H.camDir;
+      c.yaw = Math.atan2(d[1], d[0]);
+      c.pitch = 0.35;
+      c.dist = r / Math.tan(0.5 * 0.7) * 1.25;
+    }
   };
 
   Viewer.prototype.setPlaying = function (on) {
     this.playing = on;
+    if (on) this.retryVideo();
     if (this.pauseBadge) this.pauseBadge.hidden = on;
     this.syncVideo();
   };
@@ -281,7 +327,8 @@
       if (!drag || e.pointerId !== drag.id) return;
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
       self.cam.yaw -= dx * 0.006;
-      self.cam.pitch = Math.max(0.03, Math.min(1.45, self.cam.pitch + dy * 0.006));
+      self.cam.pitch = Math.max(self.pitchLo, Math.min(self.pitchHi, self.cam.pitch + dy * 0.006));
+      self.cam.roll *= Math.exp(-(Math.abs(dx) + Math.abs(dy)) * 0.006);
     });
     el.addEventListener("pointerup", function (e) {
       if (drag && e.pointerId === drag.id && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5 &&
@@ -337,8 +384,12 @@
     var eye = [c.target[0] + c.dist * Math.cos(c.pitch) * Math.cos(c.yaw), c.target[1] + c.dist * Math.cos(c.pitch) * Math.sin(c.yaw),
       c.target[2] + c.dist * Math.sin(c.pitch)];
     var V = lookAt(eye, c.target, [0, 0, 1]);
+    if (c.roll) {
+      var cr = Math.cos(c.roll), sr = Math.sin(c.roll);
+      V = mul(new Float32Array([cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), V);
+    }
     var near = Math.max(0.002, c.dist * 0.02);
-    var P = perspective(0.7, w / h, near, 200);
+    var P = perspective(this.fov, w / h, near, 200);
     var nb = H.nBodies, pp = S.poses, s = H.posScale, C = H.centre;
     var Ms = [], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (var b = 0; b < nb; b++) {
@@ -375,16 +426,30 @@
     if (!shell || !list) return;
     var items = Array.prototype.slice.call(list.querySelectorAll(".clip-item"));
     var viewer = null;
+    // the first click on the view only removes the cover; later clicks pause / resume
+    var cover = shell.querySelector(".viewer-cover");
+    if (cover) cover.addEventListener("click", function () {
+      shell.classList.add("is-engaged");
+      if (viewer) viewer.retryVideo();
+      shell.querySelector("canvas").focus({ preventScroll: true });
+      setTimeout(function () { cover.hidden = true; }, 320);
+    });
     function select(item) {
       items.forEach(function (b) { b.classList.toggle("is-active", b === item); });
       if (viewer) viewer.load(item.dataset.src, item.dataset.label || item.textContent.trim(), item.dataset.rgb);
     }
-    items.forEach(function (item) { item.addEventListener("click", function () { select(item); }); });
+    items.forEach(function (item) {
+      item.addEventListener("click", function () { select(item); if (viewer) viewer.retryVideo(); });
+    });
     items[0].classList.add("is-active");
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (e.isIntersecting && !viewer) {
-          try { viewer = new Viewer(shell); } catch (err) { shell.querySelector(".viewer-status").textContent = "This viewer needs WebGL2."; return; }
+          try { viewer = new Viewer(shell); } catch (err) {
+            shell.querySelector(".viewer-status").textContent = "This viewer needs WebGL2.";
+            shell.classList.add("is-engaged");
+            return;
+          }
           select(list.querySelector(".clip-item.is-active") || items[0]);
         }
         if (viewer) { viewer.visible = e.isIntersecting; viewer.start(); viewer.syncVideo(); }

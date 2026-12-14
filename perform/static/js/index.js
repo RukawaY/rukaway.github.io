@@ -3,7 +3,240 @@ document.addEventListener("DOMContentLoaded", function() {
   initClipSwitchers();
   initSideToc();
   initFramework();
+  initQuantCharts();
 });
+
+// Quantitative comparison (the paper's physics table): one small horizontal bar chart per metric, for one dataset at a
+// time, the charts of a metric group in one card. PERFORM's bars are blue and the other methods' gray, each bar's value
+// printed at its end. A metric's axis is shared by both datasets; a method whose value is more than twice every other
+// method's gets a broken bar past the axis end.
+function initQuantCharts() {
+  var root = document.getElementById("quant");
+  var charts = root && root.querySelector(".qc-charts");
+  if (!charts) return;
+
+  var M = {
+    srb0: { name: "SR-B", sub: "0", up: true, max: 100,
+      tip: "Rollouts from frame 0 that reach the clip's end (fail if object > 6 cm from GT)" },
+    srf0: { name: "SR-F", sub: "0", up: true, max: 100,
+      tip: "Frames tracked by rollouts from frame 0 before they fail" },
+    srb: { name: "SR-B", up: true, max: 100, tip: "SR-B\u2080 over rollouts started every 25 frames" },
+    srf: { name: "SR-F", up: true, max: 100, tip: "SR-F\u2080 over rollouts started every 25 frames" },
+    gap: { name: "Contact Gap (mm)", up: false, tip: "Mean distance of GT contact vertices to the object" },
+    rate: { name: "Contact Rate (%)", up: true, max: 100, tip: "Hand parts in GT contact that also touch the object" },
+    f1: { name: "F1 (%)", up: true, tip: "F1 of per-vertex contact labels vs. GT" },
+    mpjpe: { name: "MPJPE (mm)", up: false, tip: "Mean joint error vs. GT relative to the wrist" },
+    pen: { name: "Penetration (mm)", up: false, tip: "Mean depth of hand vertices inside the object" },
+    flt: { name: "Floating (%)", up: false, tip: "Frames where neither the hand nor the table supports the object" },
+    jerk: { name: "Jerking (m/s\u00b3)", up: false, tip: "Mean \u2016d\u00b3x/dt\u00b3\u2016 of the hand joints" },
+    cd: { name: "Chamfer Distance (mm)", up: false, tip: "Chamfer distance to the GT object with wrists aligned" }
+  };
+  // why a method has no value for a metric (the paper's table caption), shown when its "–" is hovered
+  var NA = {
+    srb: "Method only starts from frame 0",
+    srf: "Method only starts from frame 0",
+    gap: "No MANO hand surface",
+    rate: "No MANO hand surface",
+    f1: "No MANO hand surface",
+    pen: "No MANO hand surface",
+    flt: "No MANO hand surface",
+    jerk: "Evaluated on every 3rd frame"
+  };
+  var LAYOUT = [
+    [["Success rate (%)", ["srb0", "srf0", "srb", "srf"]]],
+    [["Contact", ["gap", "rate", "f1"]], ["Hand", ["mpjpe"]]],
+    [["Physical Plausibility", ["pen", "flt", "jerk"]], ["Object", ["cd"]]]
+  ];
+  // the rows of every chart: PERFORM, the physics tracking baselines, then the video-to-physics pipelines (pipe)
+  var METHODS = [
+    { name: "PERFORM", kind: "ours" },
+    { name: "ManipTrans", kind: "base" },
+    { name: "SPIDER", kind: "base" },
+    { name: "SPIDER+C", kind: "base" },
+    { name: "HOIC", kind: "base" },
+    { name: "DexTrack", kind: "base" },
+    { name: "Do As I Do", kind: "base", pipe: true },
+    { name: "DexImit", kind: "base", pipe: true }
+  ];
+  // the paper's values per dataset and metric, METHODS in order; null = not reported
+  var DATA = {
+    "HO-3D": {
+      srb0: ["70", "0", "0", "0", "40", "21", "10", "0"],
+      srf0: ["77", "13", "6", "6", "49", "38", "22", "12"],
+      srb: ["83", "23", "10", "4", "33", null, "14", null],
+      srf: ["89", "35", "21", "11", "50", null, "23", null],
+      gap: ["11.6", "19.8", "27.8", "16.2", null, null, "14.9", null],
+      rate: ["83", "56", "40", "30", null, null, "67", null],
+      f1: ["41.6", "23.4", "17.8", "18.1", null, null, "28.6", null],
+      mpjpe: ["11.7", "29.5", "31.5", "36.3", "15.8", "34.1", "16.3", "66.2"],
+      pen: ["0.39", "0.40", "0.84", "0.52", null, null, "1.11", null],
+      flt: ["7", "23", "37", "37", null, null, "0", null],
+      jerk: ["26", "198", "109", "221", "62", "262", "42", null],
+      cd: ["12.9", "24.7", "42.9", "34.9", "17.9", "27.7", "27.3", "173.6"]
+    },
+    "OakInk2": {
+      srb0: ["79", "10", "0", "0", "60", "21", "0", "0"],
+      srf0: ["89", "28", "17", "15", "72", "31", "25", "11"],
+      srb: ["89", "20", "5", "7", "51", null, "17", null],
+      srf: ["94", "35", "20", "17", "65", null, "42", null],
+      gap: ["7.0", "8.4", "16.6", "14.7", null, null, "20.6", null],
+      rate: ["90", "78", "39", "59", null, null, "69", null],
+      f1: ["40.4", "30.2", "9.1", "10.9", null, null, "24.4", null],
+      mpjpe: ["18.4", "30.6", "30.1", "42.0", "21.6", "28.7", "17.4", "91.4"],
+      pen: ["0.43", "0.71", "2.00", "1.90", null, null, "1.19", null],
+      flt: ["0", "6", "25", "7", null, null, "0", null],
+      jerk: ["27", "177", "83", "174", "50", "393", "31", null],
+      cd: ["13.8", "27.1", "35.3", "47.5", "16.0", "27.2", "38.1", "194.9"]
+    }
+  };
+
+  function num(s) { return s == null ? null : parseFloat(s); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function niceMax(v) {
+    if (!(v > 0)) return 1;
+    var e = Math.pow(10, Math.floor(Math.log(v) / Math.LN10));
+    var steps = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+    for (var i = 0; i < steps.length; i++) if (steps[i] * e >= v - 1e-9) return steps[i] * e;
+    return 10 * e;
+  }
+  function tick(x) { return String(Math.round(x * 100) / 100); }
+
+  var datasets = Object.keys(DATA);
+  // each metric's axis, over both datasets
+  Object.keys(M).forEach(function(k) {
+    var m = M[k], best = {};
+    m.key = k;
+    datasets.forEach(function(d) {
+      DATA[d][k].forEach(function(s, i) {
+        var v = num(s), id = METHODS[i].name;
+        if (v != null) best[id] = Math.max(best[id] || 0, v);
+      });
+    });
+    var vals = Object.keys(best).map(function(n) { return best[n]; }).sort(function(a, b) { return b - a; });
+    var top = vals[0] || 0;
+    if (vals.length > 1 && top > 2 * vals[1]) top = vals[1] * 1.1;
+    m.axis = m.max || niceMax(top);
+  });
+
+  function rowLabel(r) { return r.name + (r.pipe ? "†" : ""); }
+  function isSplit(i) {
+    var r = METHODS[i], prev = METHODS[i - 1];
+    return i > 0 && (prev.kind === "ours" || (r.pipe && !prev.pipe));
+  }
+
+  function buildPanel(m) {
+    var p = el("div", "qc-panel");
+    p.setAttribute("role", "group");
+    p.setAttribute("aria-label", m.name + (m.sub || "") + ", " + (m.up ? "higher" : "lower") + " is better");
+    var t = el("div", "qc-ptitle");
+    t.tabIndex = 0;
+    var name = el("span", "qc-metric", m.name);
+    if (m.sub) name.appendChild(el("sub", null, m.sub));
+    t.appendChild(name);
+    t.appendChild(el("span", "qc-dir", m.up ? "↑" : "↓"));
+    // what the metric measures, shown on hover / focus
+    var tipBox = el("span", "qc-ptip", m.tip);
+    tipBox.setAttribute("role", "tooltip");
+    t.appendChild(tipBox);
+    p.appendChild(t);
+    var plot = el("div", "qc-plot");
+    var grid = el("div", "qc-grid"), axis = el("div", "qc-axis");
+    [0, 0.5, 1].forEach(function(f) {
+      var g = el("div", "qc-gl");
+      g.style.left = (f * 100) + "%";
+      grid.appendChild(g);
+      var s = el("span", null, tick(f * m.axis));
+      s.style.left = (f * 100) + "%";
+      axis.appendChild(s);
+    });
+    plot.appendChild(grid);
+    m.rows = METHODS.map(function(r, i) {
+      var row = el("div", "qc-row qc-row--" + r.kind + (isSplit(i) ? " is-split" : ""));
+      row.setAttribute("role", "img");
+      row.appendChild(el("span", "qc-plabel", rowLabel(r)));
+      var track = el("span", "qc-track");
+      track.appendChild(el("span", "qc-fill"));
+      track.appendChild(el("span", "qc-val"));
+      var na = el("span", "qc-natip");
+      na.setAttribute("role", "tooltip");
+      track.appendChild(na);
+      row.appendChild(track);
+      plot.appendChild(row);
+      return row;
+    });
+    p.appendChild(plot);
+    p.appendChild(axis);
+    return p;
+  }
+
+  LAYOUT.forEach(function(line) {
+    var labels = el("div", "qc-labels");
+    labels.setAttribute("aria-hidden", "true");
+    METHODS.forEach(function(r, i) {
+      var cls = "qc-lrow" + (r.kind === "ours" ? " qc-lrow--ours" : "") + (isSplit(i) ? " is-split" : "");
+      labels.appendChild(el("div", cls, rowLabel(r)));
+    });
+    charts.appendChild(labels);
+    line.forEach(function(group) {
+      var g = el("div", "qc-group");
+      g.style.setProperty("--span", group[1].length);
+      g.appendChild(el("div", "qc-group-title", group[0]));
+      var panels = el("div", "qc-panels");
+      group[1].forEach(function(k) { panels.appendChild(buildPanel(M[k])); });
+      g.appendChild(panels);
+      charts.appendChild(g);
+    });
+  });
+
+  function render(d) {
+    Object.keys(M).forEach(function(k) {
+      var m = M[k], col = DATA[d][k], vals = col.map(num);
+      METHODS.forEach(function(r, i) {
+        var row = m.rows[i], v = vals[i], val = row.querySelector(".qc-val");
+        var broken = v != null && v > m.axis;
+        row.classList.toggle("is-na", v == null);
+        row.classList.toggle("is-broken", broken);
+        row.style.setProperty("--v", v == null ? 0 : Math.min(v / m.axis, 1));
+        val.textContent = v == null ? "–" : col[i];
+        var na = row.querySelector(".qc-natip");
+        na.textContent = "";
+        if (v == null) {
+          na.appendChild(el("strong", null, "Not applicable"));
+          na.appendChild(el("span", null, NA[k] || ""));
+        }
+        row.setAttribute("aria-label", rowLabel(r) + ": " + (v == null ? "not applicable" : col[i]));
+      });
+    });
+  }
+
+  var seg = root.querySelector('[data-qc="dataset"]');
+  if (seg) seg.addEventListener("click", function(e) {
+    var b = e.target.closest("button");
+    if (!b || b.classList.contains("is-active")) return;
+    Array.prototype.forEach.call(seg.querySelectorAll("button"), function(x) {
+      x.classList.toggle("is-active", x === b);
+      x.setAttribute("aria-pressed", x === b ? "true" : "false");
+    });
+    render(b.dataset.value);
+  });
+
+  // touch screens have no hover: a tap on a metric's title or on a "–" opens its note, a tap elsewhere closes it
+  var openTip = null;
+  document.addEventListener("pointerup", function(e) {
+    if (e.pointerType === "mouse") return;
+    var t = charts.contains(e.target) ? e.target.closest(".qc-ptitle, .qc-row.is-na .qc-track") : null;
+    if (openTip && openTip !== t) openTip.classList.remove("is-tip");
+    openTip = t;
+    if (openTip) openTip.classList.add("is-tip");
+  });
+
+  render(datasets[0]);
+}
 
 // Framework: each button under the overview figure opens the details of its module below it, one at a time. A panel's
 // videos load when it first opens and play only while it is open and on screen.
@@ -120,7 +353,7 @@ function initHeroGrid() {
       if (!started) return;
       videos.forEach(function(v) {
         if (!heroVisible) v.pause();
-        else if (v.paused && v.readyState >= 2) playQuietly(v);
+        else if (v.paused && v.readyState >= 2) playQuietly(v, { decorative: true });
       });
     }).observe(grid);
   }
@@ -139,7 +372,11 @@ function initHeroGrid() {
     started = true;
     var ready = videos.filter(function(v) { return v.readyState >= 2; });
     videos.forEach(function(v) {
-      if (ready.indexOf(v) < 0) v.addEventListener("canplay", function() { if (heroVisible) playQuietly(v); }, { once: true });
+      if (ready.indexOf(v) < 0) {
+        v.addEventListener("canplay", function() {
+          if (heroVisible) playQuietly(v, { decorative: true });
+        }, { once: true });
+      }
     });
     Promise.all(ready.map(function(v) {
       return new Promise(function(resolve) {
@@ -148,7 +385,7 @@ function initHeroGrid() {
         v.currentTime = 0;
       });
     })).then(function() {
-      if (heroVisible) ready.forEach(playQuietly);
+      if (heroVisible) ready.forEach(function(v) { playQuietly(v, { decorative: true }); });
     });
   }
 
@@ -170,12 +407,40 @@ function initHeroGrid() {
   setTimeout(startAll, 15000);
 }
 
-function playQuietly(video) {
+// A muted inline video can still be refused autoplay (iOS Low Power Mode, Safari's "Never Auto-Play" setting). A
+// refused video shows its native controls (the hero's background videos excepted), and the next tap or click anywhere
+// on the page starts the refused videos that are on screen.
+var refusedVideos = [];
+
+function playQuietly(video, opts) {
+  opts = opts || {};
   var playPromise = video.play();
   if (playPromise && typeof playPromise.catch === "function") {
-    playPromise.catch(function() {});
+    playPromise.catch(function(err) {
+      if (!err || err.name !== "NotAllowedError") return;
+      if (!opts.decorative && !video.controls) {
+        video.controls = true;
+        video.addEventListener("playing", function() { video.controls = false; }, { once: true });
+      }
+      var known = refusedVideos.some(function(r) { return r.video === video; });
+      if (!known) refusedVideos.push({ video: video, opts: opts });
+      if (opts.onRefused) opts.onRefused();
+    });
   }
 }
+
+function retryRefusedVideos() {
+  var list = refusedVideos;
+  refusedVideos = [];
+  list.forEach(function(r) {
+    var box = r.video.getBoundingClientRect();
+    if (box.width > 0 && box.bottom > 0 && box.top < window.innerHeight) playQuietly(r.video, r.opts);
+    else refusedVideos.push(r);
+  });
+}
+
+document.addEventListener("click", retryRefusedVideos, true);
+document.addEventListener("touchend", retryRefusedVideos, true);
 
 // Clip lists ([data-clip-target]) that switch the video of one player. A player loads its first clip when it comes near
 // the window and pauses while it is far off screen.
@@ -199,10 +464,12 @@ function initClipSwitchers() {
       });
       shell.classList.add("is-loading");
       if (status) status.textContent = "Loading " + label + "...";
+      // a refused autoplay may never load the clip's data: leave the loading state so its play control shows
+      var playOpts = { onRefused: function() { if (id === requestId) shell.classList.remove("is-loading"); } };
       var ready = function() {
         if (id !== requestId || !shell.classList.contains("is-loading")) return;
         shell.classList.remove("is-loading");
-        playQuietly(video);
+        playQuietly(video, playOpts);
       };
       video.onloadeddata = video.oncanplay = ready;
       var poll = setInterval(function() {
@@ -215,7 +482,7 @@ function initClipSwitchers() {
       };
       video.setAttribute("src", src);
       video.load();
-      playQuietly(video);
+      playQuietly(video, playOpts);
     }
 
     buttons.forEach(function(button) {

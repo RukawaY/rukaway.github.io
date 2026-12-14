@@ -16,11 +16,13 @@
   <meta property="og:title" content="PERFORM">
   <meta property="og:site_name" content="PERFORM">
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,wght@0,400;0,500;0,600;0,700;1,700&family=Noto+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./static/css/bulma.min.css">
-  <link rel="stylesheet" href="./static/css/index.css?v=11260109">
-  <script src="./static/js/viewer.js?v=11260109" defer></script>
-  <script src="./static/js/index.js?v=11260109"></script>
+  <link rel="stylesheet" href="./static/css/index.css?v=12142600">
+  <script src="./static/js/viewer.js?v=12142600" defer></script>
+  <script src="./static/js/index.js?v=12142600" defer></script>
 </head>
 
 <body>
@@ -88,10 +90,10 @@
   <div class="hero-foot is-hidden-mobile jump-nav">
     <nav class="tabs is-toggle is-toggle-rounded is-centered jump-tabs" aria-label="Jump to section">
       <ul>
-        <li><a href="#lab">On Lab Datasets</a></li>
+        <li><a href="#viewer">Interactive Viewer</a></li>
+        <li><a href="#lab">On In-the-Lab Datasets</a></li>
         <li><a href="#wild">On In-the-Wild Videos</a></li>
         <li><a href="#baselines">With Baselines</a></li>
-        <li><a href="#viewer">Interactive Viewer</a></li>
         <li><a href="#framework">Framework</a></li>
         <li><a href="#bibtex">Citation</a></li>
       </ul>
@@ -101,10 +103,10 @@
 
 <nav class="side-toc" aria-label="Contents">
   <a href="#tldr" data-target="tldr">Introduction</a>
-  <a href="#lab" data-target="lab">On Lab Datasets</a>
+  <a href="#viewer" data-target="viewer">Interactive Viewer</a>
+  <a href="#lab" data-target="lab">On In-the-Lab Datasets</a>
   <a href="#wild" data-target="wild">On In-the-Wild Videos</a>
   <a href="#baselines" data-target="baselines">With Baselines</a>
-  <a href="#viewer" data-target="viewer">Interactive Viewer</a>
   <a href="#framework" data-target="framework">Framework</a>
   <a href="#bibtex" data-target="bibtex">Citation</a>
 </nav>
@@ -114,18 +116,18 @@
   <ol class="section-text tldr-list">
     <li>
       We present <strong class="kw">PERFORM</strong>, a <strong class="kw">full-stack framework</strong> that reconstructs
-      <strong class="kw">physically executable hand-object interactions</strong> from a
+      <strong class="kw">physically executable</strong> hand-object interactions from a
       monocular RGB video, following the <strong class="kw">"reconstruction - refinement - tracking"</strong> pipeline.
     </li>
     <li>
       We identify three key challenges in <strong class="kw">tracking imperfect reconstructed kinematics</strong>:
       local noise, inherited reconstruction errors and wrong segments. We address them with
-      three corresponding strategies: <strong class="kw">reference refinement</strong>,
-      <strong class="kw">video-based flow reward</strong>, and <strong class="kw">forward-backward kinematics update mechanism</strong>.
+      three corresponding strategies: reference <strong class="kw">refinement</strong>,
+      video-based <strong class="kw">flow reward</strong>, and <strong class="kw">forward-backward kinematics update</strong> mechanism.
     </li>
     <li>
       PERFORM <strong class="kw">substantially improves</strong>
-      <strong class="kw">success rate</strong>, <strong class="kw">accuracy</strong> and <strong class="kw">robustness</strong>
+      success rate, accuracy and robustness
       compared with existing pipelines.
     </li>
   </ol>
@@ -135,8 +137,58 @@
   </div>
 </section>
 
-<section class="page-section page-section--tint" id="lab">
-  <h2 class="section-title">Results on Lab Datasets</h2>
+<section class="page-section page-section--tint" id="viewer">
+  <h2 class="section-title">Interactive Viewer</h2>
+  <p class="section-text">
+    <strong>Explore PERFORM's simulated hand-object interactions in 4D!</strong> Click the viewer to pause or resume, drag to rotate,
+    scroll to zoom, and move the camera with W (front) / A (left) / S (back) / D (right) / Q (down) / E (up).
+  </p>
+  <div class="clip-player">
+    <div class="viewer-shell is-loading" id="viewer-container">
+      <canvas aria-label="Interactive 3D view of PERFORM's physics rollout"></canvas>
+      <div class="video-shell-status viewer-status" aria-live="polite">Loading the viewer...</div>
+      <div class="viewer-rgb" hidden><video muted loop playsinline preload="auto" aria-label="Input video"></video></div>
+      <div class="viewer-paused" hidden>&#10074;&#10074; Paused</div>
+      <div class="viewer-hint">click to pause / play &middot; drag to rotate &middot; scroll to zoom &middot; W/A/S/D/Q/E to move</div>
+      <button class="viewer-cover" type="button" aria-label="Click to interact with the viewer">
+        <span class="viewer-cover-hint">
+          <span class="viewer-cover-move" aria-hidden="true">
+            <span class="viewer-cover-cursor">
+              <span class="viewer-cover-ripple"></span>
+              <svg viewBox="0 0 20 24"><path d="M3 2.5v16.6l4.3-4.1 2.9 6.3 2.9-1.3-2.9-6.2h6z"/></svg>
+            </span>
+          </span>
+          <span class="viewer-cover-text">Click to interact</span>
+        </span>
+      </button>
+    </div>
+    <div class="clip-list" data-viewer-target="viewer-container" aria-label="Choose a clip">
+      <button class="clip-item" type="button" data-src="./static/viewer/ho3d_power_drill.bin" data-rgb="./static/viewer/ho3d_power_drill_rgb.mp4?v=11252303" data-label="Power Drill">
+        <img loading="lazy" decoding="async" src="./static/images/thumbs/lab_ho3d_power_drill.jpg" alt="">
+        <span class="clip-text"><span class="clip-name">Power Drill</span><span class="clip-set">HO-3D</span></span>
+      </button>
+      <button class="clip-item" type="button" data-src="./static/viewer/oi2_c015_green_striped_bottle.bin" data-rgb="./static/viewer/oi2_c015_green_striped_bottle_rgb.mp4?v=11252303" data-label="Bottle">
+        <img loading="lazy" decoding="async" src="./static/images/thumbs/lab_oi2_c015_green_striped_bottle.jpg" alt="">
+        <span class="clip-text"><span class="clip-name">Bottle</span><span class="clip-set">OakInk2</span></span>
+      </button>
+      <button class="clip-item" type="button" data-src="./static/viewer/dm_mic_case.bin" data-rgb="./static/viewer/dm_mic_case_rgb.mp4?v=11252303" data-label="Mic Case">
+        <img loading="lazy" decoding="async" src="./static/images/thumbs/wild_dm_mic_case.jpg" alt="">
+        <span class="clip-text"><span class="clip-name">Mic Case</span><span class="clip-set">In-the-Wild</span></span>
+      </button>
+      <button class="clip-item" type="button" data-src="./static/viewer/oi2_c029_pencil.bin" data-rgb="./static/viewer/oi2_c029_pencil_rgb.mp4?v=12132000" data-label="Pencil">
+        <img loading="lazy" decoding="async" src="./static/images/thumbs/lab_oi2_c029_pencil.jpg" alt="">
+        <span class="clip-text"><span class="clip-name">Pencil</span><span class="clip-set">OakInk2</span></span>
+      </button>
+      <button class="clip-item" type="button" data-src="./static/viewer/dm_action_camera.bin" data-rgb="./static/viewer/dm_action_camera_rgb.mp4?v=12132000" data-label="Action Camera">
+        <img loading="lazy" decoding="async" src="./static/images/thumbs/wild_dm_action_camera.jpg" alt="">
+        <span class="clip-text"><span class="clip-name">Action Camera</span><span class="clip-set">In-the-Wild</span></span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="page-section" id="lab">
+  <h2 class="section-title">Results on In-the-Lab Datasets</h2>
   <p class="section-text">
     We show our results on <strong>HO-3D</strong> and <strong>OakInk2</strong> datasets.
     The GT kinematics are shown only for reference. PERFORM tracks its reconstructed kinematics.
@@ -159,10 +211,6 @@
         <img loading="lazy" decoding="async" src="./static/images/thumbs/lab_ho3d_sugar_box.jpg" alt="">
         <span class="clip-text"><span class="clip-name">Sugar Box</span><span class="clip-set">HO-3D</span></span>
       </button>
-      <button class="clip-item" type="button" data-src="./static/videos/lab/oi2_c029_pencil.mp4?v=11252303" data-label="Pencil">
-        <img loading="lazy" decoding="async" src="./static/images/thumbs/lab_oi2_c029_pencil.jpg" alt="">
-        <span class="clip-text"><span class="clip-name">Pencil</span><span class="clip-set">OakInk2</span></span>
-      </button>
       <button class="clip-item" type="button" data-src="./static/videos/lab/oi2_c014_wineglass.mp4?v=11252303" data-label="Wineglass">
         <img loading="lazy" decoding="async" src="./static/images/thumbs/lab_oi2_c014_wineglass.jpg" alt="">
         <span class="clip-text"><span class="clip-name">Wineglass</span><span class="clip-set">OakInk2</span></span>
@@ -175,7 +223,7 @@
   </div>
 </section>
 
-<section class="page-section" id="wild">
+<section class="page-section page-section--tint" id="wild">
   <h2 class="section-title">Results on In-the-Wild Videos</h2>
   <p class="section-text">
     We show results on <strong>in-the-wild internet videos</strong> with diverse objects and manipulation motions to further demonstrate the robustness of PERFORM.
@@ -188,33 +236,29 @@
     <div class="clip-list" data-clip-target="wild-video-shell" aria-label="Choose a clip">
       <button class="clip-item" type="button" data-src="./static/videos/wild/v4_agate_peeler.mp4?v=11291958" data-label="Stone">
         <img loading="lazy" decoding="async" src="./static/images/thumbs/wild_v4_agate_peeler.jpg" alt="">
-        <span class="clip-text"><span class="clip-name">Stone</span></span>
+        <span class="clip-text"><span class="clip-name">Stone</span><span class="clip-set">In-the-Wild</span></span>
       </button>
       <button class="clip-item" type="button" data-src="./static/videos/wild/dm_key_fob.mp4?v=11291958" data-label="Toy Car">
         <img loading="lazy" decoding="async" src="./static/images/thumbs/wild_dm_key_fob.jpg" alt="">
-        <span class="clip-text"><span class="clip-name">Toy Car</span></span>
-      </button>
-      <button class="clip-item" type="button" data-src="./static/videos/wild/dm_action_camera.mp4?v=11291958" data-label="Action Camera">
-        <img loading="lazy" decoding="async" src="./static/images/thumbs/wild_dm_action_camera.jpg" alt="">
-        <span class="clip-text"><span class="clip-name">Action Camera</span></span>
+        <span class="clip-text"><span class="clip-name">Toy Car</span><span class="clip-set">In-the-Wild</span></span>
       </button>
       <button class="clip-item" type="button" data-src="./static/videos/wild/dm_ball_fingers.mp4?v=11291958" data-label="Ball">
         <img loading="lazy" decoding="async" src="./static/images/thumbs/wild_dm_ball_fingers.jpg" alt="">
-        <span class="clip-text"><span class="clip-name">Ball</span></span>
+        <span class="clip-text"><span class="clip-name">Ball</span><span class="clip-set">In-the-Wild</span></span>
       </button>
       <button class="clip-item" type="button" data-src="./static/videos/wild/v6_kitchen_timer.mp4?v=11291958" data-label="Kitchen Timer">
         <img loading="lazy" decoding="async" src="./static/images/thumbs/wild_v6_kitchen_timer.jpg" alt="">
-        <span class="clip-text"><span class="clip-name">Kitchen Timer</span></span>
+        <span class="clip-text"><span class="clip-name">Kitchen Timer</span><span class="clip-set">In-the-Wild</span></span>
       </button>
       <button class="clip-item" type="button" data-src="./static/videos/wild/v5_pill_bottle.mp4?v=11291958" data-label="Pill Bottle">
         <img loading="lazy" decoding="async" src="./static/images/thumbs/wild_v5_pill_bottle.jpg" alt="">
-        <span class="clip-text"><span class="clip-name">Pill Bottle</span></span>
+        <span class="clip-text"><span class="clip-name">Pill Bottle</span><span class="clip-set">In-the-Wild</span></span>
       </button>
     </div>
   </div>
 </section>
 
-<section class="page-section page-section--tint" id="baselines">
+<section class="page-section" id="baselines">
   <h2 class="section-title">Comparison with Baselines</h2>
   <p class="section-text">
     We compare PERFORM with two groups of methods. The <strong>physics tracking baselines</strong> ManipTrans, SPIDER, SPIDER+C (SPIDER
@@ -244,73 +288,22 @@
   </div>
   <div class="table-head">
     <h3 class="sub-title">Quantitative Comparison</h3>
-    <div class="table-legend"><span class="swatch-box b1"></span>Best<span class="swatch-box b2"></span>Second</div>
   </div>
-  <div class="table-wrap">
-    <table class="results-table">
-      <thead>
-        <tr><th rowspan="2" class="method">Method</th><th rowspan="2">Failed<br>cases</th><th colspan="2">Hand (mm)</th>
-          <th colspan="2">Object</th><th colspan="3">Contact</th><th colspan="3">Plausibility</th><th colspan="4">Success rate (%)</th></tr>
-        <tr><th>MPJPE&nbsp;&darr;</th><th>MPVPE&nbsp;&darr;</th><th>CD&nbsp;&darr;</th><th>F@10&nbsp;&uarr;</th><th>Gap&nbsp;&darr;</th>
-          <th>Rate&nbsp;&uarr;</th><th>F1&nbsp;&uarr;</th><th>Pen&nbsp;&darr;</th><th>Float&nbsp;&darr;</th><th>Jerk&nbsp;&darr;</th>
-          <th>SR-B<sub>0</sub>&nbsp;&uarr;</th><th>SR-F<sub>0</sub>&nbsp;&uarr;</th><th>SR-B&nbsp;&uarr;</th><th>SR-F&nbsp;&uarr;</th></tr>
-      </thead>
-      <tbody>
-        <tr class="group-row"><td colspan="16">HO-3D Dataset</td></tr>
-        <tr><td class="method">ManipTrans</td><td>1</td><td>29.5</td><td>31.0</td><td>24.7</td><td>28.2</td><td>19.8</td><td>56</td><td>23.4</td><td class="b2">0.40</td><td>23</td><td>198</td><td>0</td><td>13</td><td>23</td><td>35</td></tr>
-        <tr><td class="method">SPIDER</td><td>1</td><td>31.5</td><td>34.6</td><td>42.9</td><td>15.9</td><td>27.8</td><td>40</td><td>17.8</td><td>0.84</td><td>37</td><td>109</td><td>0</td><td>6</td><td>10</td><td>21</td></tr>
-        <tr><td class="method">SPIDER+C</td><td>5</td><td>36.3</td><td>39.9</td><td>34.9</td><td>20.3</td><td>16.2</td><td>30</td><td>18.1</td><td>0.52</td><td>37</td><td>221</td><td>0</td><td>6</td><td>4</td><td>11</td></tr>
-        <tr><td class="method">HOIC</td><td>2</td><td class="b2">15.8</td><td>&ndash;</td><td class="b2">17.9</td><td class="b2">38.9</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>62</td><td class="b2">40</td><td class="b2">49</td><td class="b2">33</td><td class="b2">50</td></tr>
-        <tr><td class="method">DexTrack</td><td>1</td><td>34.1</td><td>&ndash;</td><td>27.7</td><td>25.5</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>262</td><td>21</td><td>38</td><td>&ndash;</td><td>&ndash;</td></tr>
-        <tr class="sep"><td class="method">Do As I Do</td><td>5</td><td>16.3</td><td class="b2">18.0</td><td>27.3</td><td>29.2</td><td class="b2">14.9</td><td class="b2">67</td><td class="b2">28.6</td><td>1.11</td><td class="b1">0</td><td class="b2">42</td><td>10</td><td>22</td><td>14</td><td>23</td></tr>
-        <tr><td class="method">DexImit</td><td>8</td><td>66.2</td><td>&ndash;</td><td>173.6</td><td>7.5</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>0</td><td>12</td><td>&ndash;</td><td>&ndash;</td></tr>
-        <tr class="ref-row sep"><td class="method">PERFORM reference</td><td></td><td>11.0</td><td>11.0</td><td>16.1</td><td>44.8</td><td>9.7</td><td>88</td><td>39.3</td><td>0.50</td><td>4</td><td>5</td><td></td><td></td><td></td><td></td></tr>
-        <tr class="ours-row"><td class="method">PERFORM</td><td>1</td><td class="b1">11.7</td><td class="b1">11.7</td><td class="b1">12.9</td><td class="b1">49.6</td><td class="b1">11.6</td><td class="b1">83</td><td class="b1">41.6</td><td class="b1">0.39</td><td class="b2">7</td><td class="b1">26</td><td class="b1">70</td><td class="b1">77</td><td class="b1">83</td><td class="b1">89</td></tr>
-        <tr class="group-row"><td colspan="16">OakInk2 Dataset</td></tr>
-        <tr><td class="method">ManipTrans</td><td>0</td><td>30.6</td><td>32.5</td><td>27.1</td><td>27.4</td><td class="b2">8.4</td><td class="b2">78</td><td class="b2">30.2</td><td class="b2">0.71</td><td>6</td><td>177</td><td>10</td><td>28</td><td>20</td><td>35</td></tr>
-        <tr><td class="method">SPIDER</td><td>2</td><td>30.1</td><td>33.0</td><td>35.3</td><td>21.4</td><td>16.6</td><td>39</td><td>9.1</td><td>2.00</td><td>25</td><td>83</td><td>0</td><td>17</td><td>5</td><td>20</td></tr>
-        <tr><td class="method">SPIDER+C</td><td>2</td><td>42.0</td><td>47.4</td><td>47.5</td><td>12.3</td><td>14.7</td><td>59</td><td>10.9</td><td>1.90</td><td>7</td><td>174</td><td>0</td><td>15</td><td>7</td><td>17</td></tr>
-        <tr><td class="method">HOIC</td><td>0</td><td>21.6</td><td>&ndash;</td><td class="b2">16.0</td><td class="b2">42.3</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>50</td><td class="b2">60</td><td class="b2">72</td><td class="b2">51</td><td class="b2">65</td></tr>
-        <tr><td class="method">DexTrack</td><td>0</td><td>28.7</td><td>&ndash;</td><td>27.2</td><td>27.2</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>393</td><td>21</td><td>31</td><td>&ndash;</td><td>&ndash;</td></tr>
-        <tr class="sep"><td class="method">Do As I Do</td><td>4</td><td class="b1">17.4</td><td class="b2">21.2</td><td>38.1</td><td>20.4</td><td>20.6</td><td>69</td><td>24.4</td><td>1.19</td><td class="b1">0</td><td class="b2">31</td><td>0</td><td>25</td><td>17</td><td>42</td></tr>
-        <tr><td class="method">DexImit</td><td>8</td><td>91.4</td><td>&ndash;</td><td>194.9</td><td>0.0</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>0</td><td>11</td><td>&ndash;</td><td>&ndash;</td></tr>
-        <tr class="ref-row sep"><td class="method">PERFORM reference</td><td></td><td>17.7</td><td>19.8</td><td>14.4</td><td>44.9</td><td>7.3</td><td>95</td><td>35.8</td><td>0.67</td><td>6</td><td>7</td><td></td><td></td><td></td><td></td></tr>
-        <tr class="ours-row"><td class="method">PERFORM</td><td>0</td><td class="b2">18.4</td><td class="b1">20.8</td><td class="b1">13.8</td><td class="b1">43.4</td><td class="b1">7.0</td><td class="b1">90</td><td class="b1">40.4</td><td class="b1">0.43</td><td class="b1">0</td><td class="b1">27</td><td class="b1">79</td><td class="b1">89</td><td class="b1">89</td><td class="b1">94</td></tr>
-      </tbody>
-    </table>
+  <div class="qc" id="quant">
+    <div class="qc-bar">
+      <div class="qc-seg" role="group" aria-label="Dataset" data-qc="dataset">
+        <button type="button" class="is-active" data-value="HO-3D" aria-pressed="true">HO-3D</button>
+        <button type="button" data-value="OakInk2" aria-pressed="false">OakInk2</button>
+      </div>
+      <div class="qc-legend">
+        <span class="qc-legend-item"><span class="qc-key qc-key--ours"></span>PERFORM</span>
+        <span class="qc-legend-item"><span class="qc-key qc-key--base"></span>Baselines</span>
+        <span class="qc-legend-item">&dagger; tracks its own reconstruction</span>
+      </div>
+    </div>
+    <div class="qc-charts"></div>
   </div>
 
-</section>
-
-<section class="page-section" id="viewer">
-  <h2 class="section-title">Interactive Viewer</h2>
-  <p class="section-text">
-   <strong>Explore PERFORM's simulated hand-object interactions in 4D!</strong> Click the viewer to pause or resume, drag to rotate,
-    scroll to zoom, and move the camera with W (front) / A (left) / S (back) / D (right) / Q (down) / E (up).
-  </p>
-  <div class="clip-player">
-    <div class="viewer-shell is-loading" id="viewer-container">
-      <canvas aria-label="Interactive 3D view of PERFORM's physics rollout"></canvas>
-      <div class="video-shell-status viewer-status" aria-live="polite">Loading the viewer...</div>
-      <div class="viewer-rgb" hidden><video muted loop playsinline preload="auto" aria-label="Input video"></video></div>
-      <div class="viewer-paused" hidden>&#10074;&#10074; Paused</div>
-      <div class="viewer-hint">click to pause / play &middot; drag to rotate &middot; scroll to zoom &middot; W/A/S/D/Q/E to move</div>
-    </div>
-    <div class="clip-list clip-list--cards" data-viewer-target="viewer-container" aria-label="Choose a clip">
-      <button class="clip-item" type="button" data-src="./static/viewer/ho3d_power_drill.bin" data-rgb="./static/viewer/ho3d_power_drill_rgb.mp4?v=11252303" data-label="Power Drill">
-        <img loading="lazy" decoding="async" src="./static/images/thumbs/lab_ho3d_power_drill.jpg" alt="">
-        <span class="clip-text"><span class="clip-name">Power Drill</span><span class="clip-set">HO-3D</span></span>
-      </button>
-      <button class="clip-item" type="button" data-src="./static/viewer/oi2_c015_green_striped_bottle.bin" data-rgb="./static/viewer/oi2_c015_green_striped_bottle_rgb.mp4?v=11252303" data-label="Bottle">
-        <img loading="lazy" decoding="async" src="./static/images/thumbs/lab_oi2_c015_green_striped_bottle.jpg" alt="">
-        <span class="clip-text"><span class="clip-name">Bottle</span><span class="clip-set">OakInk2</span></span>
-      </button>
-      <button class="clip-item" type="button" data-src="./static/viewer/dm_mic_case.bin" data-rgb="./static/viewer/dm_mic_case_rgb.mp4?v=11252303" data-label="Mic Case">
-        <img loading="lazy" decoding="async" src="./static/images/thumbs/wild_dm_mic_case.jpg" alt="">
-        <span class="clip-text"><span class="clip-name">Mic Case</span><span class="clip-set">In-the-Wild</span></span>
-      </button>
-    </div>
-  </div>
 </section>
 
 <section class="page-section page-section--tint" id="framework">
@@ -355,22 +348,15 @@
           <h3 class="fw-title">Kinematics Reconstruction</h3>
           <button class="fw-close" type="button" aria-label="Close">&times;</button>
         </header>
-        <div class="fw-top">
-          <img class="fw-figure" loading="lazy" decoding="async" src="./static/images/reconstruction.jpg" width="1600" height="1021"
-            alt="Kinematics reconstruction with vision foundation models and video cues">
-          <div class="fw-text">
-            <p>
-              Vision foundation models give the initial geometry. <strong>Dyn-HaMR</strong> recovers the 4D hand,
-              <strong>SAM 3D Objects</strong> generates the object mesh, and <strong>ProxyPose</strong> anchored by
-              FoundationPose estimates its pose.
-            </p>
-            <p>
-              As the hand and the object come from separate models, an alignment then optimizes the object scale, the hand and
-              a per-frame correction of the object pose against cues from the video: SAM 3.1 object masks, CoTracker3
-              point tracks, WiLoR 2D hand keypoints, and per-finger contact labels from a VLM.
-            </p>
-          </div>
-        </div>
+        <p class="fw-lead">
+          Vision foundation models give the initial geometry. <strong>Dyn-HaMR</strong> recovers the 4D hand,
+          <strong>SAM 3D Objects</strong> generates the object mesh, and <strong>ProxyPose</strong> anchored by
+          FoundationPose estimates its pose.
+        </p>
+        <p class="fw-lead">
+          As the hand and the object come from separate models, an <strong>alignment</strong> then optimizes the object scale, the hand and
+          a per-frame correction of the object pose against cues from the video.
+        </p>
         <video class="fw-video" muted loop playsinline preload="none" data-src="./static/videos/framework/recon.mp4?v=11252327"
           poster="./static/videos/framework/recon.jpg?v=11252327" aria-label="Video input to raw kinematics"></video>
       </article>
@@ -416,24 +402,19 @@
           <h3 class="fw-title">Forward-Backward Kinematics Update</h3>
           <button class="fw-close" type="button" aria-label="Close">&times;</button>
         </header>
-        <div class="fw-top">
-          <img class="fw-figure" loading="lazy" decoding="async" src="./static/images/fb_update.jpg" width="2400" height="1242"
-            alt="Forward-backward kinematics update: probing, replacing weak regions and bridging failed regions">
-          <div class="fw-text">
-            <p>
-              Occlusions or ambiguous poses can leave tens of consecutive frames wrong. PERFORM thus trains
-              a <strong>forward</strong> and a <strong>backward</strong> policy that track the reference in
-              opposite directions, identifying and repairing these wrong segments.
-            </p>
-            <p>
-              Every 100 epochs, their rollouts split the reference into <strong>G</strong>ood, <strong>W</strong>eak and
-              <strong>F</strong>ailed regions. A W region is replaced by the rollout that best fits the video, an F region
-              is bridged by a forward and a backward rollout spliced where they meet.
-            </p>
-          </div>
-        </div>
-        <video class="fw-video" muted loop playsinline preload="none" data-src="./static/videos/framework/fb.mp4?v=11260044"
-          poster="./static/videos/framework/fb.jpg?v=11260044" aria-label="Refined reference to physics"></video>
+        <p class="fw-lead">
+          Occlusions or ambiguous poses can leave tens of consecutive frames wrong. PERFORM thus trains
+          a <strong>forward</strong> and a <strong>backward</strong> policy that track the reference in
+          opposite directions, identifying and repairing these wrong segments.
+        </p>
+        <p class="fw-lead">
+          Every 100 epochs, their rollouts split the reference into <strong>G</strong>ood, <strong>W</strong>eak and
+          <strong>F</strong>ailed regions. A W region is replaced by the rollout that best fits the video, an F region
+          is bridged by a forward and a backward rollout spliced where they meet.
+        </p>
+        <video class="fw-video" muted loop playsinline preload="none" data-src="./static/videos/framework/fb.mp4?v=12142500"
+          poster="./static/videos/framework/fb.jpg?v=12142500"
+          aria-label="The forward-backward update on the test-tube clip: rollouts that lose the tube, a weak region replaced by a rollout that gets through, a failed region joined from both sides"></video>
       </article>
 
     </div>
